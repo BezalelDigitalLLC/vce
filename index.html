@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vimeo Caption Extractor</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f23;
+      color: #e0e0e0;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 640px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .header h1 span { color: #00d4ff; }
+
+    .header p {
+      color: #888;
+      font-size: 14px;
+    }
+
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #2a2a4a;
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 14px 16px;
+      background: #16213e;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus { border-color: #00d4ff; }
+    input[type="text"]::placeholder { color: #555; }
+
+    .btn-primary {
+      padding: 14px 28px;
+      background: linear-gradient(135deg, #00d4ff, #0099cc);
+      border: none;
+      border-radius: 10px;
+      color: #000;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #33ddff, #00aadd);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .status {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-top: 16px;
+      display: none;
+    }
+
+    .status.info { display: block; background: #16213e; border: 1px solid #2a2a4a; color: #00d4ff; }
+    .status.error { display: block; background: #2e1a1a; border: 1px solid #4a2a2a; color: #ff6b6b; }
+    .status.success { display: block; background: #1a2e1a; border: 1px solid #2a4a2a; color: #69db7c; }
+
+    .tracks-list { margin-top: 16px; }
+
+    .track-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      background: #16213e;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .track-item:hover, .track-item.selected {
+      border-color: #00d4ff;
+      background: #1a2540;
+    }
+
+    .track-info { display: flex; align-items: center; gap: 10px; }
+
+    .track-lang {
+      background: #00d4ff;
+      color: #000;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .track-label { font-size: 14px; color: #ddd; }
+    .track-kind { font-size: 12px; color: #666; }
+
+    .output-card { display: none; }
+    .output-card.visible { display: block; }
+
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .output-header h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .format-btns { display: flex; gap: 6px; }
+
+    .format-btn {
+      padding: 6px 14px;
+      background: #16213e;
+      border: 1px solid #2a2a4a;
+      border-radius: 6px;
+      color: #aaa;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .format-btn:hover, .format-btn.active {
+      background: #00d4ff;
+      color: #000;
+      border-color: #00d4ff;
+    }
+
+    textarea {
+      width: 100%;
+      height: 300px;
+      padding: 16px;
+      background: #0f0f23;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      color: #ccc;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+    }
+
+    textarea:focus { border-color: #00d4ff; }
+
+    .action-btns {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-action {
+      flex: 1;
+      padding: 14px;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .btn-copy {
+      background: #16213e;
+      color: #ddd;
+    }
+
+    .btn-copy:hover { background: #1a2540; border-color: #3a3a5a; }
+
+    .btn-download {
+      background: linear-gradient(135deg, #00d4ff, #0099cc);
+      color: #000;
+      border-color: transparent;
+    }
+
+    .btn-download:hover {
+      background: linear-gradient(135deg, #33ddff, #00aadd);
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(0,212,255,0.3);
+      border-top-color: #00d4ff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .note {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 12px;
+      color: #555;
+    }
+
+    .note a { color: #00d4ff; text-decoration: none; }
+
+    .proxy-note {
+      font-size: 11px;
+      color: #666;
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 6px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Vimeo <span>Caption</span> Extractor</h1>
+      <p>Extract subtitles and captions from any Vimeo video</p>
+    </div>
+
+    <div class="card">
+      <div class="input-group">
+        <label>Vimeo Video URL</label>
+        <div class="input-row">
+          <input type="text" id="urlInput" placeholder="https://vimeo.com/123456789">
+          <button class="btn-primary" id="extractBtn">Extract</button>
+        </div>
+      </div>
+      <div class="proxy-note">
+        💡 This web version uses a CORS proxy to access Vimeo. For best results, use the Chrome Extension version which has direct access.
+      </div>
+      <div class="status" id="status"></div>
+      <div class="tracks-list" id="tracksList"></div>
+    </div>
+
+    <div class="card output-card" id="outputSection">
+      <div class="output-header">
+        <h3>Caption Content</h3>
+        <div class="format-btns">
+          <button class="format-btn active" data-format="text">Text</button>
+          <button class="format-btn" data-format="vtt">VTT</button>
+          <button class="format-btn" data-format="srt">SRT</button>
+        </div>
+      </div>
+      <textarea id="captionOutput" readonly></textarea>
+      <div class="action-btns">
+        <button class="btn-action btn-copy" id="copyBtn">📋 Copy to Clipboard</button>
+        <button class="btn-action btn-download" id="downloadBtn">⬇ Download File</button>
+      </div>
+    </div>
+
+    <p class="note">
+      Works with public Vimeo videos that have captions enabled.<br>
+      For private videos, use the <a href="#">Chrome Extension</a> version.
+    </p>
+  </div>
+
+  <script>
+    // CORS Proxies to try (web version needs these)
+    const CORS_PROXIES = [
+      (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+      (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+      (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+    ];
+
+    let currentVttContent = '';
+    let currentFormat = 'text';
+    let tracks = [];
+
+    const urlInput = document.getElementById('urlInput');
+    const extractBtn = document.getElementById('extractBtn');
+    const status = document.getElementById('status');
+    const tracksList = document.getElementById('tracksList');
+    const outputSection = document.getElementById('outputSection');
+    const captionOutput = document.getElementById('captionOutput');
+    const copyBtn = document.getElementById('copyBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    function extractVideoId(url) {
+      const patterns = [
+        /vimeo\.com\/(\d+)/,
+        /vimeo\.com\/video\/(\d+)/,
+        /player\.vimeo\.com\/video\/(\d+)/,
+        /vimeo\.com\/channels\/[\w-]+\/(\d+)/,
+        /vimeo\.com\/groups\/[\w-]+\/videos\/(\d+)/,
+      ];
+      for (const p of patterns) {
+        const m = url.match(p);
+        if (m) return m[1];
+      }
+      return null;
+    }
+
+    function showStatus(msg, type = 'info') {
+      status.className = `status ${type}`;
+      status.innerHTML = msg;
+    }
+
+    function hideStatus() {
+      status.className = 'status';
+      status.innerHTML = '';
+    }
+
+    async function fetchWithProxy(url) {
+      // Try direct first
+      try {
+        const resp = await fetch(url);
+        if (resp.ok) return await resp.text();
+      } catch {}
+
+      // Try CORS proxies
+      for (const proxy of CORS_PROXIES) {
+        try {
+          const resp = await fetch(proxy(url));
+          if (resp.ok) return await resp.text();
+        } catch {}
+      }
+      return null;
+    }
+
+    async function fetchVideoConfig(videoId) {
+      const configUrl = `https://player.vimeo.com/video/${videoId}/config`;
+      
+      const text = await fetchWithProxy(configUrl);
+      if (text) {
+        try { return JSON.parse(text); } catch {}
+      }
+
+      // Fallback: parse player page
+      const playerHtml = await fetchWithProxy(`https://player.vimeo.com/video/${videoId}`);
+      if (playerHtml) {
+        const match = playerHtml.match(/"text_tracks"\s*:\s*(\[.+?\])/s);
+        if (match) {
+          try { return { request: { text_tracks: JSON.parse(match[1]) } }; } catch {}
+        }
+      }
+
+      return null;
+    }
+
+    function extractTextTracks(config) {
+      const paths = [
+        config?.request?.text_tracks,
+        config?.text_tracks,
+        config?.video?.text_tracks,
+      ];
+      for (const t of paths) {
+        if (Array.isArray(t) && t.length > 0) return t;
+      }
+      return [];
+    }
+
+    async function fetchTrackContent(track) {
+      let url = track.url || track.direct_url || track.src;
+      if (!url) return null;
+      if (url.startsWith('//')) url = 'https:' + url;
+      else if (url.startsWith('/')) url = 'https://player.vimeo.com' + url;
+      return await fetchWithProxy(url);
+    }
+
+    function vttToSrt(vtt) {
+      let content = vtt.replace(/^WEBVTT\s*\n/, '').replace(/^Kind:.*\n/gm, '')
+        .replace(/^Language:.*\n/gm, '').replace(/^NOTE.*\n(?:.*\n)*?\n/gm, '').trim();
+      const blocks = content.split(/\n\n+/).filter(b => b.trim());
+      let srt = '', counter = 1;
+      for (const block of blocks) {
+        const lines = block.trim().split('\n');
+        let tsLine = lines.findIndex(l => l.includes('-->'));
+        if (tsLine === -1) continue;
+        const ts = lines[tsLine].replace(/\./g, ',');
+        const text = lines.slice(tsLine + 1).join('\n');
+        if (text.trim()) { srt += `${counter}\n${ts}\n${text}\n\n`; counter++; }
+      }
+      return srt.trim();
+    }
+
+    function vttToText(vtt) {
+      const lines = vtt.split('\n');
+      const result = [];
+      let last = '';
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t || t === 'WEBVTT' || t.startsWith('Kind:') || t.startsWith('Language:') ||
+            t.includes('-->') || /^\d+$/.test(t)) continue;
+        const clean = t.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ')
+          .replace(/&amp;/g, '&').trim();
+        if (clean && clean !== last) { result.push(clean); last = clean; }
+      }
+      return result.join('\n');
+    }
+
+    function formatContent(vtt, fmt) {
+      return fmt === 'vtt' ? vtt : fmt === 'srt' ? vttToSrt(vtt) : vttToText(vtt);
+    }
+
+    function renderTracks(trackList) {
+      tracksList.innerHTML = '';
+      trackList.forEach((track, i) => {
+        const item = document.createElement('div');
+        item.className = 'track-item' + (i === 0 ? ' selected' : '');
+        item.innerHTML = `
+          <div class="track-info">
+            <span class="track-lang">${track.lang || track.language || '??'}</span>
+            <span class="track-label">${track.label || track.lang || 'Captions'}</span>
+          </div>
+          <span class="track-kind">${track.kind || 'captions'}</span>`;
+        item.addEventListener('click', () => selectTrack(i));
+        tracksList.appendChild(item);
+      });
+    }
+
+    async function selectTrack(index) {
+      document.querySelectorAll('.track-item').forEach((el, i) => el.classList.toggle('selected', i === index));
+      showStatus('<span class="spinner"></span> Loading caption content...', 'info');
+      try {
+        currentVttContent = await fetchTrackContent(tracks[index]);
+        if (!currentVttContent) { showStatus('Could not load caption content.', 'error'); return; }
+        hideStatus();
+        outputSection.classList.add('visible');
+        captionOutput.value = formatContent(currentVttContent, currentFormat);
+      } catch (err) { showStatus(`Error: ${err.message}`, 'error'); }
+    }
+
+    async function extractCaptions() {
+      const url = urlInput.value.trim();
+      if (!url) { showStatus('Please enter a Vimeo URL', 'error'); return; }
+      const videoId = extractVideoId(url);
+      if (!videoId) { showStatus('Invalid Vimeo URL.', 'error'); return; }
+
+      tracksList.innerHTML = '';
+      outputSection.classList.remove('visible');
+      tracks = [];
+      extractBtn.disabled = true;
+      showStatus(`<span class="spinner"></span> Fetching captions for video ${videoId}...`, 'info');
+
+      try {
+        const config = await fetchVideoConfig(videoId);
+        if (!config) { showStatus('Could not access video. It may be private or restricted.', 'error'); extractBtn.disabled = false; return; }
+        tracks = extractTextTracks(config);
+        if (tracks.length === 0) { showStatus('No captions found for this video.', 'error'); extractBtn.disabled = false; return; }
+        showStatus(`Found ${tracks.length} caption track${tracks.length > 1 ? 's' : ''}!`, 'success');
+        renderTracks(tracks);
+        await selectTrack(0);
+      } catch (err) { showStatus(`Error: ${err.message}`, 'error'); }
+      extractBtn.disabled = false;
+    }
+
+    extractBtn.addEventListener('click', extractCaptions);
+    urlInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') extractCaptions(); });
+
+    document.querySelectorAll('.format-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFormat = btn.dataset.format;
+        if (currentVttContent) captionOutput.value = formatContent(currentVttContent, currentFormat);
+      });
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(captionOutput.value); }
+      catch { captionOutput.select(); document.execCommand('copy'); }
+      copyBtn.textContent = '✅ Copied!';
+      setTimeout(() => { copyBtn.textContent = '📋 Copy to Clipboard'; }, 2000);
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const ext = { text: 'txt', vtt: 'vtt', srt: 'srt' };
+      const blob = new Blob([captionOutput.value], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `vimeo_${extractVideoId(urlInput.value) || 'captions'}_captions.${ext[currentFormat]}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      downloadBtn.textContent = '✅ Downloaded!';
+      setTimeout(() => { downloadBtn.textContent = '⬇ Download File'; }, 2000);
+    });
+  </script>
+</body>
+</html>
